@@ -13,7 +13,7 @@ def obter_pasta_dados():
         pasta = Path(pasta_dados)
 
     else:
-        # Local alternativo durante execução direta no Ubuntu
+        # Local alternativo durante execução no Ubuntu
         pasta = (
             Path.home()
             / ".local"
@@ -33,8 +33,11 @@ def conectar():
 
     conexao = sqlite3.connect(caminho_banco)
 
-    # Permite acessar os resultados pelo nome das colunas
+    # Permite acessar resultados pelo nome das colunas
     conexao.row_factory = sqlite3.Row
+
+    # Ativar chaves estrangeiras
+    conexao.execute("PRAGMA foreign_keys = ON")
 
     return conexao
 
@@ -45,6 +48,7 @@ def criar_tabela():
 
     try:
 
+        # Tabela de músicas
         conexao.execute("""
             CREATE TABLE IF NOT EXISTS musicas (
 
@@ -60,7 +64,49 @@ def criar_tabela():
             )
         """)
 
+        # Tabela de playlists
+        conexao.execute("""
+            CREATE TABLE IF NOT EXISTS playlists (
+
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                nome TEXT NOT NULL,
+
+                data_criacao TEXT NOT NULL
+                DEFAULT CURRENT_TIMESTAMP
+
+            )
+        """)
+
+        # Relacionamento entre playlists e músicas
+        conexao.execute("""
+            CREATE TABLE IF NOT EXISTS playlist_musicas (
+
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                playlist_id INTEGER NOT NULL,
+
+                musica_id INTEGER NOT NULL,
+
+                posicao INTEGER NOT NULL,
+
+                FOREIGN KEY (playlist_id)
+                    REFERENCES playlists(id)
+                    ON DELETE CASCADE,
+
+                FOREIGN KEY (musica_id)
+                    REFERENCES musicas(id)
+                    ON DELETE CASCADE,
+
+                UNIQUE (playlist_id, musica_id),
+
+                UNIQUE (playlist_id, posicao)
+
+            )
+        """)
+
         conexao.commit()
 
     finally:
+
         conexao.close()

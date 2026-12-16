@@ -2,24 +2,29 @@
 import os
 from pathlib import Path
 
+import flet as ft
 import flet_audio as fta
 
 
 def criar_reprodutor(
     ao_mudar_duracao=None,
-    ao_mudar_posicao=None
+    ao_mudar_posicao=None,
+    ao_mudar_estado=None
 ):
 
-    return fta.Audio(
+    audio = fta.Audio(
         src=None,
         autoplay=False,
         volume=0.7,
         release_mode=fta.ReleaseMode.STOP,
 
-        # Eventos de reprodução
+        # Eventos do reprodutor
         on_duration_change=ao_mudar_duracao,
-        on_position_change=ao_mudar_posicao
+        on_position_change=ao_mudar_posicao,
+        on_state_change=ao_mudar_estado
     )
+
+    return audio
 
 
 def obter_caminho_musica(caminho_relativo):
@@ -38,7 +43,9 @@ def obter_caminho_musica(caminho_relativo):
 
     pasta_base = pasta_base.resolve()
 
-    arquivo = (pasta_base / caminho_relativo).resolve()
+    arquivo = (
+        pasta_base / caminho_relativo
+    ).resolve()
 
     if pasta_base not in arquivo.parents:
         raise ValueError("Caminho de música inválido.")
@@ -55,7 +62,7 @@ async def reproduzir(audio, caminho_relativo):
 
     arquivo = obter_caminho_musica(caminho_relativo)
 
-    # Interromper a reprodução anterior
+    # Interromper a música anterior
     await audio.pause()
 
     # Carregar a nova música
@@ -79,10 +86,10 @@ async def continuar(audio):
 
 async def buscar_trecho(audio, milissegundos):
 
+    milissegundos = max(0, int(milissegundos))
+
     await audio.seek(
-        __import__("flet").Duration(
-            milliseconds=int(milissegundos)
-        )
+        ft.Duration(milliseconds=milissegundos)
     )
 
 
