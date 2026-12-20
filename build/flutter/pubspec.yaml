@@ -10,6 +10,8 @@ dependencies:
     sdk: flutter
   material_ui: 1.6.0
   msgpack_dart: ^1.0.1
+  music_play_native:
+    path: "/home/miguel/agendamento de servi\xE7os/reprodutor-de-musica/build/flutter-packages/music_play_native"
   path: ^1.9.0
   path_provider: ^2.1.4
   serious_python: 6.1.3

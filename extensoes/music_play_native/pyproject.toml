@@ -1,0 +1,33 @@
+[project]
+name = "music-play-native"
+version = "0.1.0"
+description = "MusicPlayNative control for Flet"
+readme = "README.md"
+license-files = []
+requires-python = ">=3.10"
+authors = [
+    { name = "Flet contributors", email = "you@example.com" }
+]
+dependencies = [
+    "flet>=1.1.4",
+]
+
+[dependency-groups]
+dev = [
+    "mkdocs",
+    "mkdocs-material",
+    "mkdocstrings[python]"
+]
+
+[project.urls]
+Homepage = "https://mydomain.dev"
+Documentation = "https://github.com/MyGithubAccount/music-play-native"
+Repository = "https://github.com/MyGithubAccount/music-play-native"
+Issues = "https://github.com/MyGithubAccount/music-play-native/issues"
+
+[tool.setuptools.package-data]
+"flutter.music_play_native" = ["**/*"]
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"

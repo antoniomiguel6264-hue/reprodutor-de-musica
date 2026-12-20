@@ -1,12 +1,12 @@
-
 [project]
 name = "music-play"
 version = "1.0.0"
 description = "Reprodutor de músicas para desktop"
 requires-python = ">=3.10"
 dependencies = [
-    "flet[all]",
-    "flet-audio"
+    "flet",
+    "flet-audio",
+    "music-play-native"
 ]
 
 [tool.flet]
@@ -18,3 +18,4 @@ company = "Music Play"
 copyright = "Copyright © 2026 Music Play"
 version = "1.0.0"
 desktop_flavor = "full"
+dev_packages = { "music-play-native" = "extensoes/music_play_native" }

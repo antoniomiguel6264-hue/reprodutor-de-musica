@@ -8,6 +8,8 @@ import 'dart:convert';
 import 'package:flet/flet.dart';
 
 
+import 'package:music_play_native/music_play_native.dart' as music_play_native;
+
 import 'package:flet_audio/flet_audio.dart' as flet_audio;
 
 
@@ -29,6 +31,8 @@ final bootScreenOptions = (jsonDecode(utf8
     .cast<String, dynamic>();
 
 List<FletExtension> extensions = [
+
+  music_play_native.Extension(),
 
   flet_audio.Extension(),
 

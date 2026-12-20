@@ -1,0 +1,15 @@
+README.md
+pyproject.toml
+src/flutter/music_play_native/flet-extension.toml
+src/flutter/music_play_native/pubspec.yaml
+src/flutter/music_play_native/lib/music_play_native.dart
+src/flutter/music_play_native/lib/src/extension.dart
+src/flutter/music_play_native/lib/src/music_play_native.dart
+src/flutter/music_play_native/lib/src/music_play_native_service.dart
+src/music_play_native/__init__.py
+src/music_play_native/music_play_native.py
+src/music_play_native.egg-info/PKG-INFO
+src/music_play_native.egg-info/SOURCES.txt
+src/music_play_native.egg-info/dependency_links.txt
+src/music_play_native.egg-info/requires.txt
+src/music_play_native.egg-info/top_level.txt

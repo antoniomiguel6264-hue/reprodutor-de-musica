@@ -5,9 +5,10 @@ import flet as ft
 import flet_audio as fta
 
 # Telas
-from interface.home import criar_home
-from interface.biblioteca import criar_biblioteca
-from interface.playlists import criar_playlists
+# Telas - Desktop
+from interface.desktop.home import criar_home
+from interface.desktop.biblioteca import criar_biblioteca
+from interface.desktop.playlists import criar_playlists
 
 # Serviços da biblioteca
 from services.biblioteca import (
