@@ -42,8 +42,11 @@ from services.player import (
 
 DESKTOP_LARGURA = 1200
 DESKTOP_ALTURA = 800
-CELULAR_LARGURA = 390
-CELULAR_ALTURA = 844
+
+# Ative para testar a interface em formato de celular no Ubuntu.
+MODO_TESTE_MOBILE = True
+MOBILE_LARGURA = 390
+MOBILE_ALTURA = 844
 
 
 def main(page: ft.Page):
@@ -58,13 +61,25 @@ def main(page: ft.Page):
     page.padding = 0
 
     eh_linux = page.platform == ft.PagePlatform.LINUX
+    eh_android = page.platform == ft.PagePlatform.ANDROID
+
+    # No Android, a navegação/saída é controlada pelo próprio sistema.
+    # Não registrar um manipulador personalizado para o botão/gesto Voltar.
 
     if eh_linux:
-        page.window.width = DESKTOP_LARGURA
-        page.window.height = DESKTOP_ALTURA
-        page.window.min_width = 320
-        page.window.min_height = 600
-        page.window.resizable = True
+        if MODO_TESTE_MOBILE:
+            # Simula o tamanho de uma tela de celular durante os testes no Ubuntu.
+            page.window.width = MOBILE_LARGURA
+            page.window.height = MOBILE_ALTURA
+            page.window.resizable = False
+        else:
+            # Mantém o tamanho e o redimensionamento normais do desktop.
+            page.window.width = DESKTOP_LARGURA
+            page.window.height = DESKTOP_ALTURA
+            page.window.min_width = 320
+            page.window.min_height = 600
+            page.window.resizable = True
+
         page.window.title_bar_hidden = True
         page.window.center()
 
@@ -84,7 +99,6 @@ def main(page: ft.Page):
     estado = {
         "tela": "inicio",
         "player_expandido": False,
-        "modo_celular": False,
         "musicas": [],
         "fila_playlist": None,
         "fila_reproducao": [],
@@ -719,9 +733,11 @@ def main(page: ft.Page):
             print(f"Erro ao importar pasta: {erro}")
 
     # ======================================
-    # FECHAR JANELA
+    # FECHAR JANELA (SOMENTE DESKTOP)
     # ======================================
 
+    # Esta função é usada exclusivamente pelo X da barra personalizada do Linux.
+    # No Android, o fechamento permanece sob controle do sistema operacional.
     async def fechar_janela(e):
         await page.window.close()
 
@@ -769,27 +785,6 @@ def main(page: ft.Page):
                 spacing=0,
             ),
         )
-
-    # ======================================
-    # ALTERNAR TAMANHO DA JANELA
-    # ======================================
-
-    def alternar_tamanho(e=None):
-        if not eh_linux:
-            return
-
-        estado["modo_celular"] = not estado["modo_celular"]
-
-        if estado["modo_celular"]:
-            page.window.width = CELULAR_LARGURA
-            page.window.height = CELULAR_ALTURA
-        else:
-            page.window.width = DESKTOP_LARGURA
-            page.window.height = DESKTOP_ALTURA
-
-        page.window.center()
-        page.update()
-        atualizar()
 
     # ======================================
     # PESQUISA GLOBAL
@@ -854,35 +849,25 @@ def main(page: ft.Page):
                 ),
             ]
         else:
-            controles = [
-                ft.Icon(
-                    ft.Icons.MUSIC_NOTE,
-                    color=DESTAQUE,
-                    size=30,
-                ),
-                ft.Text(
-                    "Music Play",
-                    size=21 if largura < 400 else 23,
-                    weight=ft.FontWeight.BOLD,
-                    color=TEXTO,
-                    expand=True,
-                ),
-            ]
+            # No Android, o cabeçalho fica limpo: sem título e sem ícone.
+            # No desktop, a identidade visual original é mantida.
+            controles = []
 
-            if eh_linux:
-                icone_tamanho = (
-                    ft.Icons.DESKTOP_WINDOWS
-                    if estado["modo_celular"]
-                    else ft.Icons.PHONE_ANDROID
-                )
-                controles.append(
-                    ft.IconButton(
-                        icon=icone_tamanho,
-                        icon_color=DESTAQUE,
-                        tooltip="Alternar tamanho da janela",
-                        on_click=alternar_tamanho,
-                    )
-                )
+            if not eh_android:
+                controles.extend([
+                    ft.Icon(
+                        ft.Icons.MUSIC_NOTE,
+                        color=DESTAQUE,
+                        size=30,
+                    ),
+                    ft.Text(
+                        "Music Play",
+                        size=21 if largura < 400 else 23,
+                        weight=ft.FontWeight.BOLD,
+                        color=TEXTO,
+                        expand=True,
+                    ),
+                ])
 
             controles.append(
                 ft.IconButton(
