@@ -19,3 +19,5 @@ copyright = "Copyright © 2026 Music Play"
 version = "1.0.0"
 desktop_flavor = "full"
 dev_packages = { "music-play-native" = "extensoes/music_play_native" }
+[tool.uv.sources]
+music-play-native = { path = "extensoes/music_play_native", editable = true }
