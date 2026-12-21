@@ -20,7 +20,7 @@ jobs:
         uses: flet-dev/flet-build-action@v1
         with:
           target: apk
-          extra-args: --module-name android.main --template templates/flet-template-1.1.4/build
+          extra-args: --module-name android --template templates/flet-template-1.1.4/build
 
       - name: Salvar APK
         uses: actions/upload-artifact@v7
