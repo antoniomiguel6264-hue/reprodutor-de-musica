@@ -1,0 +1,31 @@
+name: Build Music Play APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilar APK Android
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o projeto
+        uses: actions/checkout@v6
+
+      - name: Compilar APK
+        id: build
+        uses: flet-dev/flet-build-action@v1
+        with:
+          target: apk
+          extra-args: --template templates/flet-template-1.1.4/build
+
+      - name: Salvar APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Music-Play-APK
+          path: ${{ steps.build.outputs.archive-path }}
+          archive: false
+          if-no-files-found: error
