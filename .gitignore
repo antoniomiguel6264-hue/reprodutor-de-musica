@@ -1,0 +1,13 @@
+# Compilações e arquivos gerados
+/build/
+**/build/
+
+# Ambiente virtual
+.venv/
+
+# Cache Python
+__pycache__/
+*.py[cod]
+
+# Arquivos temporários
+*.log
