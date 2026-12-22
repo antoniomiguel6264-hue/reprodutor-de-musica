@@ -1,264 +1,226 @@
+import unicodedata
+
 import flet as ft
 
-from models.musica import listar_musicas
 from interface.android.estilo import (
-    CARD, DESTAQUE, TEXTO, TEXTO_SECUNDARIO, criar_icone_musica,
+    FUNDO,
+    CARD,
+    DESTAQUE,
+    TEXTO,
+    TEXTO_SECUNDARIO,
 )
 
 
-OPCOES_ORDENACAO = [
-    ft.DropdownOption(key="nome_az", text="Nome (A–Z)"),
-    ft.DropdownOption(key="nome_za", text="Nome (Z–A)"),
-    ft.DropdownOption(key="data_nova", text="Importação: mais recente"),
-    ft.DropdownOption(key="data_antiga", text="Importação: mais antiga"),
-]
+def _normalizar(texto):
+    """Normaliza texto para permitir buscas sem diferença de acentos."""
+    texto = str(texto or "").casefold()
+    return "".join(
+        caractere
+        for caractere in unicodedata.normalize("NFD", texto)
+        if unicodedata.category(caractere) != "Mn"
+    )
 
 
-def _ordenar_musicas(musicas, criterio):
-    if criterio == "nome_za":
-        return sorted(
-            musicas,
-            key=lambda musica: str(musica.get("nome", "")).casefold(),
-            reverse=True,
-        )
+def _criar_item_musica(musica, on_tocar):
+    """Monta uma linha visual para uma música da biblioteca."""
+    nome = musica.get("nome") or "Música sem título"
 
-    if criterio == "data_nova":
-        return sorted(
-            musicas,
-            key=lambda musica: str(musica.get("data_importacao", "")),
-            reverse=True,
-        )
+    return ft.Container(
+        bgcolor=CARD,
+        border_radius=12,
+        padding=ft.Padding(12, 9, 8, 9),
+        content=ft.Row(
+            controls=[
+                ft.Container(
+                    width=42,
+                    height=42,
+                    border_radius=10,
+                    bgcolor="#302A3D",
+                    alignment=ft.Alignment.CENTER,
+                    content=ft.Icon(
+                        ft.Icons.MUSIC_NOTE,
+                        color=DESTAQUE,
+                        size=22,
+                    ),
+                ),
+                ft.Column(
+                    controls=[
+                        ft.Text(
+                            nome,
+                            color=TEXTO,
+                            size=14,
+                            weight=ft.FontWeight.W_500,
+                            max_lines=1,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        ft.Text(
+                            "Arquivo MP3",
+                            color=TEXTO_SECUNDARIO,
+                            size=11,
+                            max_lines=1,
+                        ),
+                    ],
+                    spacing=3,
+                    expand=True,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                ),
+                ft.IconButton(
+                    icon=ft.Icons.PLAY_ARROW,
+                    icon_color=DESTAQUE,
+                    tooltip="Reproduzir música",
+                    on_click=lambda e, item=musica: on_tocar(item),
+                ),
+            ],
+            spacing=10,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+    )
 
-    if criterio == "data_antiga":
-        return sorted(
-            musicas,
-            key=lambda musica: str(musica.get("data_importacao", "")),
-        )
 
-    return sorted(
-        musicas,
-        key=lambda musica: str(musica.get("nome", "")).casefold(),
+def _criar_estado_vazio(titulo, descricao, icone=ft.Icons.LIBRARY_MUSIC):
+    return ft.Container(
+        bgcolor=CARD,
+        border_radius=16,
+        padding=ft.Padding(22, 28, 22, 28),
+        content=ft.Column(
+            controls=[
+                ft.Icon(icone, color=DESTAQUE, size=42),
+                ft.Text(
+                    titulo,
+                    color=TEXTO,
+                    size=15,
+                    weight=ft.FontWeight.BOLD,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+                ft.Text(
+                    descricao,
+                    color=TEXTO_SECUNDARIO,
+                    size=12,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+            tight=True,
+        ),
     )
 
 
 def criar_biblioteca(on_importar, on_importar_pasta, on_tocar):
+    """Cria a tela da biblioteca de músicas para Android e desktop."""
+    from models.musica import listar_musicas
+
     musicas = listar_musicas()
-    criterio_atual = {"valor": "nome_az"}
 
-    texto_quantidade = ft.Text(
-        f"{len(musicas)} música(s)",
-        color=DESTAQUE,
-        size=12,
-        weight=ft.FontWeight.BOLD,
-    )
-
-    lista_musicas = ft.Column(spacing=9, expand=True)
-
-    def preencher_lista(atualizar_interface=False):
-        lista_musicas.controls.clear()
-        ordenadas = _ordenar_musicas(musicas, criterio_atual["valor"])
-
-        if not ordenadas:
-            lista_musicas.controls.append(
-                ft.Container(
-                    bgcolor=CARD,
-                    border_radius=16,
-                    padding=22,
-                    content=ft.Column(
-                        controls=[
-                            ft.Icon(ft.Icons.LIBRARY_MUSIC, color=DESTAQUE, size=42),
-                            ft.Text(
-                                "Sua biblioteca está vazia",
-                                weight=ft.FontWeight.BOLD,
-                                size=15,
-                                color=TEXTO,
-                            ),
-                            ft.Text(
-                                "Toque em Arquivos ou Pasta para adicionar músicas MP3.",
-                                color=TEXTO_SECUNDARIO,
-                                text_align=ft.TextAlign.CENTER,
-                                size=12,
-                            ),
-                        ],
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=12,
+    cabecalho = ft.Row(
+        controls=[
+            ft.Column(
+                controls=[
+                    ft.Text(
+                        "Biblioteca",
+                        color=TEXTO,
+                        size=23,
+                        weight=ft.FontWeight.BOLD,
                     ),
-                )
-            )
-        else:
-            for musica in ordenadas:
-                async def selecionar_musica(e, musica_selecionada=musica):
-                    await on_tocar(musica_selecionada)
-
-                lista_musicas.controls.append(
-                    _cartao_musica(musica, selecionar_musica)
-                )
-
-        if atualizar_interface:
-            lista_musicas.update()
-
-    def alterar_ordenacao(e):
-        criterio_atual["valor"] = e.control.value or "nome_az"
-        preencher_lista(atualizar_interface=True)
-
-    seletor_ordenacao = ft.Dropdown(
-        label="Ordenar por",
-        value="nome_az",
-        options=OPCOES_ORDENACAO,
-        on_select=alterar_ordenacao,
-        dense=True,
-        expand=True,
-        bgcolor=CARD,
-        border_color=DESTAQUE,
-        focused_border_color=DESTAQUE,
-        text_size=13,
+                    ft.Text(
+                        f"{len(musicas)} música(s) na biblioteca",
+                        color=TEXTO_SECUNDARIO,
+                        size=12,
+                    ),
+                ],
+                spacing=3,
+                expand=True,
+            ),
+            ft.Icon(
+                ft.Icons.LIBRARY_MUSIC,
+                color=DESTAQUE,
+                size=27,
+            ),
+        ],
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    preencher_lista()
+    botoes_importacao = ft.Row(
+        controls=[
+            ft.TextButton(
+                "Arquivos",
+                icon=ft.Icons.ADD,
+                on_click=on_importar,
+            ),
+            ft.TextButton(
+                "Pasta",
+                icon=ft.Icons.FOLDER_OPEN,
+                on_click=on_importar_pasta,
+            ),
+        ],
+        spacing=8,
+        wrap=True,
+    )
+
+    if musicas:
+        lista = ft.Column(
+            controls=[
+                _criar_item_musica(musica, on_tocar)
+                for musica in musicas
+            ],
+            spacing=8,
+            expand=True,
+            scroll=ft.ScrollMode.AUTO,
+        )
+    else:
+        lista = _criar_estado_vazio(
+            "Sua biblioteca está vazia",
+            "Importe arquivos MP3 ou selecione uma pasta para adicionar músicas.",
+        )
 
     return ft.Column(
         controls=[
-            ft.Text(
-                "Biblioteca",
-                size=23,
-                weight=ft.FontWeight.BOLD,
-                color=TEXTO,
-            ),
-            ft.Text(
-                "Todas as suas músicas em um só lugar.",
-                color=TEXTO_SECUNDARIO,
-                size=13,
-            ),
-            ft.Row(
-                controls=[
-                    ft.Button(
-                        content="Arquivos",
-                        icon=ft.Icons.ADD,
-                        on_click=on_importar,
-                        bgcolor=DESTAQUE,
-                        color="#121212",
-                        expand=True,
-                    ),
-                    ft.Button(
-                        content="Pasta",
-                        icon=ft.Icons.FOLDER_OPEN,
-                        on_click=on_importar_pasta,
-                        bgcolor=CARD,
-                        color=TEXTO,
-                        expand=True,
-                    ),
-                ],
-                spacing=10,
-            ),
-            texto_quantidade,
-            seletor_ordenacao,
-            lista_musicas,
+            cabecalho,
+            botoes_importacao,
+            lista,
         ],
-        spacing=14,
-        scroll=ft.ScrollMode.AUTO,
+        spacing=16,
         expand=True,
     )
 
 
 def criar_resultados_busca(musicas, termo, on_tocar):
-    """Exibe resultados globais sem alterar a fila de reprodução atual."""
-    termo = (termo or "").strip().casefold()
+    """Cria a lista filtrada usada pela pesquisa global."""
+    termo_normalizado = _normalizar(termo)
 
-    if not termo:
-        return ft.Container(
-            padding=20,
-            bgcolor=CARD,
-            border_radius=14,
-            content=ft.Text(
-                "Digite o nome de uma música para pesquisar.",
-                color=TEXTO_SECUNDARIO,
-                text_align=ft.TextAlign.CENTER,
-            ),
+    if not termo_normalizado:
+        return _criar_estado_vazio(
+            "Pesquise suas músicas",
+            "Digite o nome de uma música para encontrar resultados.",
+            ft.Icons.SEARCH,
         )
 
-    encontradas = [
+    resultados = [
         musica
         for musica in musicas
-        if termo in str(musica.get("nome", "")).casefold()
+        if termo_normalizado in _normalizar(musica.get("nome", ""))
     ]
 
-    if not encontradas:
-        return ft.Container(
-            padding=20,
-            bgcolor=CARD,
-            border_radius=14,
-            content=ft.Column(
-                controls=[
-                    ft.Icon(ft.Icons.SEARCH_OFF, color=DESTAQUE, size=32),
-                    ft.Text(
-                        "Nenhuma música encontrada",
-                        weight=ft.FontWeight.BOLD,
-                        color=TEXTO,
-                    ),
-                    ft.Text(
-                        "Tente pesquisar usando outro nome.",
-                        color=TEXTO_SECUNDARIO,
-                        size=12,
-                    ),
-                ],
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
+    if not resultados:
+        return _criar_estado_vazio(
+            "Nenhuma música encontrada",
+            "Tente pesquisar usando outro nome ou trecho do título.",
+            ft.Icons.SEARCH_OFF,
         )
-
-    controles = [
-        ft.Text(
-            f"{len(encontradas)} resultado(s)",
-            color=DESTAQUE,
-            size=12,
-            weight=ft.FontWeight.BOLD,
-        )
-    ]
-
-    for musica in encontradas:
-        async def selecionar_musica(e, musica_selecionada=musica):
-            await on_tocar(musica_selecionada)
-
-        controles.append(_cartao_musica(musica, selecionar_musica))
 
     return ft.Column(
-        controls=controles,
-        spacing=9,
-        scroll=ft.ScrollMode.AUTO,
-        expand=True,
-    )
-
-
-def _cartao_musica(musica, selecionar_musica):
-    return ft.Container(
-        bgcolor=CARD,
-        border_radius=12,
-        padding=12,
-        on_click=selecionar_musica,
-        content=ft.Row(
-            controls=[
-                criar_icone_musica(44),
-                ft.Column(
-                    controls=[
-                        ft.Text(
-                            musica.get("nome", "Música sem nome"),
-                            color=TEXTO,
-                            weight=ft.FontWeight.BOLD,
-                            size=13,
-                            max_lines=1,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                        ),
-                        ft.Text(
-                            "Toque para reproduzir",
-                            color=TEXTO_SECUNDARIO,
-                            size=11,
-                        ),
-                    ],
-                    spacing=4,
-                    expand=True,
-                ),
-                ft.Icon(ft.Icons.PLAY_ARROW, color=DESTAQUE),
+        controls=[
+            ft.Text(
+                f"{len(resultados)} resultado(s)",
+                color=TEXTO_SECUNDARIO,
+                size=12,
+            ),
+            *[
+                _criar_item_musica(musica, on_tocar)
+                for musica in resultados
             ],
-            spacing=10,
-        ),
+        ],
+        spacing=8,
+        expand=True,
+        scroll=ft.ScrollMode.AUTO,
     )

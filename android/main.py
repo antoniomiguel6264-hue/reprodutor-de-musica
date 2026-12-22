@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import random
@@ -27,8 +28,11 @@ from models.playlist import (
     listar_playlists,
 )
 from services.biblioteca import (
-    importar_musicas as importar_arquivos,
-    importar_pasta,
+    importar_arquivo_selecionado,
+    importar_arquivo_caminho,
+    importar_arquivo_caminho_para_playlist,
+    obter_ou_criar_playlist,
+    listar_arquivos_mp3,
 )
 from services.player import (
     alterar_volume,
@@ -116,6 +120,11 @@ def main(page: ft.Page):
         "busca_ativa": False,
         "termo_busca": "",
         "tema_visual": preferencias_salvas.get("tema_visual", "violeta"),
+        "importacao": {
+            "visivel": False, "total": 0, "processados": 0,
+            "importadas": 0, "erros": 0, "arquivo_atual": "",
+            "concluida": False,
+        },
     }
 
     controles_player = {}
@@ -686,6 +695,62 @@ def main(page: ft.Page):
     # IMPORTAÇÃO DE MÚSICAS
     # ======================================
 
+    def atualizar_progresso_importacao(arquivo_atual=None, concluida=False):
+        progresso = estado["importacao"]
+        if arquivo_atual is not None:
+            progresso["arquivo_atual"] = Path(str(arquivo_atual)).name
+        progresso["concluida"] = concluida
+        atualizar()
+
+    async def executar_importacao(itens, importar_item, origem):
+        progresso = estado["importacao"]
+        progresso.update({
+            "visivel": True,
+            "total": len(itens),
+            "processados": 0,
+            "importadas": 0,
+            "erros": 0,
+            "arquivo_atual": "Preparando importação...",
+            "concluida": False,
+        })
+        atualizar()
+
+        if not itens:
+            progresso.update({
+                "arquivo_atual": "Nenhum arquivo MP3 encontrado.",
+                "concluida": True,
+            })
+            atualizar()
+            return
+
+        for item in itens:
+            nome = getattr(item, "name", None) or Path(str(item)).name
+            progresso["arquivo_atual"] = nome
+            atualizar()
+
+            try:
+                await asyncio.to_thread(importar_item, item)
+                progresso["importadas"] += 1
+            except Exception as erro:
+                progresso["erros"] += 1
+                print(f"Erro ao importar {nome}: {erro}")
+
+            progresso["processados"] += 1
+            atualizar()
+            # Deixa a interface redesenhar a barra entre os arquivos.
+            await asyncio.sleep(0)
+
+        estado["musicas"] = listar_musicas()
+        progresso["concluida"] = True
+        progresso["arquivo_atual"] = (
+            f"Importação de {origem} concluída."
+        )
+        atualizar()
+        print(
+            f"Importação concluída: {progresso['importadas']} importada(s), "
+            f"{progresso['erros']} erro(s)."
+        )
+
     async def selecionar_musicas(e):
         try:
             arquivos = await seletor_musicas.pick_files(
@@ -695,19 +760,18 @@ def main(page: ft.Page):
                 allow_multiple=True,
                 with_data=True,
             )
-
             if not arquivos:
                 return
 
-            importadas = importar_arquivos(arquivos)
-            estado["musicas"] = listar_musicas()
-            atualizar()
-
-            if importadas:
-                print(f"{len(importadas)} música(s) importada(s) com sucesso.")
-            else:
-                print("Nenhum arquivo MP3 foi importado.")
-
+            arquivos_mp3 = [
+                arquivo for arquivo in arquivos
+                if Path(arquivo.name).suffix.lower() == ".mp3"
+            ]
+            await executar_importacao(
+                arquivos_mp3,
+                importar_arquivo_selecionado,
+                "dos arquivos selecionados",
+            )
         except Exception as erro:
             print(f"Erro ao importar músicas: {erro}")
 
@@ -716,20 +780,46 @@ def main(page: ft.Page):
             caminho = await seletor_musicas.get_directory_path(
                 dialog_title="Selecionar pasta de músicas"
             )
-
             if not caminho:
                 return
 
-            importadas = importar_pasta(caminho)
-            estado["musicas"] = listar_musicas()
-            atualizar()
+            arquivos = await asyncio.to_thread(listar_arquivos_mp3, caminho)
 
-            if importadas:
-                print(f"{len(importadas)} música(s) importada(s) da pasta.")
-            else:
-                print("Nenhum arquivo MP3 foi encontrado nessa pasta.")
+            if not arquivos:
+                await executar_importacao(
+                    [],
+                    importar_arquivo_caminho,
+                    "da pasta selecionada",
+                )
+                return
 
+            # A pasta selecionada representa uma única playlist.
+            # Subpastas não geram playlists separadas.
+            playlist_id = await asyncio.to_thread(
+                obter_ou_criar_playlist,
+                Path(caminho).name,
+            )
+
+            await executar_importacao(
+                arquivos,
+                lambda arquivo: importar_arquivo_caminho_para_playlist(
+                    arquivo,
+                    playlist_id,
+                ),
+                "da pasta selecionada",
+            )
         except Exception as erro:
+            progresso = estado["importacao"]
+            progresso.update({
+                "visivel": True,
+                "total": 0,
+                "processados": 0,
+                "importadas": 0,
+                "erros": 1,
+                "arquivo_atual": f"Não foi possível acessar a pasta: {erro}",
+                "concluida": True,
+            })
+            atualizar()
             print(f"Erro ao importar pasta: {erro}")
 
     # ======================================
@@ -932,11 +1022,9 @@ def main(page: ft.Page):
     # ======================================
 
     def criar_navegacao():
-
         def item_nav(nome, icone):
             selecionado = estado["tela"] == nome
             cor = DESTAQUE if selecionado else TEXTO_SECUNDARIO
-
             rotulos = {
                 "inicio": "Início",
                 "biblioteca": "Biblioteca",
@@ -946,6 +1034,7 @@ def main(page: ft.Page):
 
             largura, _ = dimensoes()
             mostrar_rotulo = largura >= 350
+
             return ft.Container(
                 expand=True,
                 bgcolor="#302A3D" if selecionado else None,
@@ -956,13 +1045,19 @@ def main(page: ft.Page):
                 content=ft.Column(
                     controls=[
                         ft.Icon(icone, color=cor, size=22 if largura < 350 else 23),
-                        *([ft.Text(
-                            rotulos.get(nome, nome.capitalize()),
-                            color=cor,
-                            size=9 if largura < 390 else 10,
-                            weight=ft.FontWeight.BOLD if selecionado else ft.FontWeight.NORMAL,
-                            max_lines=1,
-                        )] if mostrar_rotulo else []),
+                        *([
+                            ft.Text(
+                                rotulos.get(nome, nome.capitalize()),
+                                color=cor,
+                                size=9 if largura < 390 else 10,
+                                weight=(
+                                    ft.FontWeight.BOLD
+                                    if selecionado
+                                    else ft.FontWeight.NORMAL
+                                ),
+                                max_lines=1,
+                            )
+                        ] if mostrar_rotulo else []),
                     ],
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=3,
@@ -970,7 +1065,7 @@ def main(page: ft.Page):
                 ),
             )
 
-        return ft.Container(
+        navegacao = ft.Container(
             bgcolor=FUNDO,
             border=ft.Border.all(1, "#302A3D"),
             padding=ft.Padding(8, 5, 8, 8),
@@ -984,6 +1079,17 @@ def main(page: ft.Page):
                 spacing=0,
             ),
         )
+
+        # Reserva o espaço das barras do sistema no Android, evitando
+        # que a navegação do aplicativo fique sob os botões/gestos do sistema.
+        if eh_android:
+            return ft.SafeArea(
+                content=navegacao,
+                avoid_intrusions_bottom=True,
+                avoid_intrusions_top=False,
+            )
+
+        return navegacao
 
     # ======================================
     # NAVEGAÇÃO E PLAYER
@@ -1004,6 +1110,53 @@ def main(page: ft.Page):
     # ======================================
     # ATUALIZAÇÃO DA INTERFACE
     # ======================================
+
+    def criar_painel_importacao():
+        progresso = estado["importacao"]
+        if not progresso["visivel"]:
+            return None
+
+        total = progresso["total"]
+        processados = progresso["processados"]
+        valor = processados / total if total else (1 if progresso["concluida"] else 0)
+        titulo = (
+            "Importação concluída"
+            if progresso["concluida"]
+            else "Importando músicas..."
+        )
+        return ft.Container(
+            bgcolor=CARD,
+            border_radius=12,
+            padding=12,
+            margin=ft.Margin(12, 8, 12, 0),
+            content=ft.Column(
+                controls=[
+                    ft.Row(
+                        controls=[
+                            ft.Text(titulo, weight=ft.FontWeight.BOLD, size=13),
+                            ft.Text(f"{processados}/{total}", color=DESTAQUE, size=12),
+                        ],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ),
+                    ft.ProgressBar(value=valor, color=DESTAQUE, bgcolor="#494253"),
+                    ft.Text(
+                        progresso["arquivo_atual"],
+                        size=11,
+                        color=TEXTO_SECUNDARIO,
+                        max_lines=2,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    ),
+                    ft.Text(
+                        f"{progresso['importadas']} importada(s)  •  "
+                        f"{progresso['erros']} erro(s)",
+                        size=11,
+                        color=TEXTO_SECUNDARIO,
+                    ),
+                ],
+                spacing=6,
+                tight=True,
+            ),
+        )
 
     def atualizar(e=None):
         page.controls.clear()
@@ -1098,6 +1251,7 @@ def main(page: ft.Page):
                 ft.Column(
                     controls=[
                         criar_cabecalho(),
+                        *([criar_painel_importacao()] if criar_painel_importacao() else []),
                         ft.Container(
                             content=conteudo,
                             padding=ft.Padding(
